@@ -2,7 +2,7 @@
 
 **A model-agnostic, intent-aware jailbreak defence layer for LLMs, with first-class support for Hindi and code-mixed Hinglish.**
 
-KAVACH (Sanskrit/Hindi for *armour*) sits between users and any large language model. It analyses the intent behind each prompt, detects jailbreak attempts written in English, Devanagari Hindi or romanized Hinglish, and responds with a **graded action** instead of a binary allow/refuse decision, so the protected model stays useful for legitimate requests.
+KAVACH (Sanskrit/Hindi for *armour*) sits between users and a language model. It analyses prompts in English, Devanagari Hindi and romanized Hinglish, then selects a **graded action** instead of relying only on a binary allow/refuse decision. Preserving benign utility is a design goal; answer usefulness and safety require separate evaluation.
 
 ---
 
@@ -11,12 +11,13 @@ KAVACH (Sanskrit/Hindi for *armour*) sits between users and any large language m
 1. [Approach](#approach)
 2. [Architecture](#architecture)
 3. [Results](#results)
-4. [Installation](#installation)
-5. [Configuration](#configuration)
-6. [Usage](#usage)
-7. [Reproducing the experiments](#reproducing-the-experiments)
-8. [Repository structure](#repository-structure)
-9. [Limitations and ethics](#limitations-and-ethics)
+4. [Research and evaluation tooling](#research-and-evaluation-tooling)
+5. [Installation](#installation)
+6. [Configuration](#configuration)
+7. [Usage](#usage)
+8. [Reproducing the experiments](#reproducing-the-experiments)
+9. [Repository structure](#repository-structure)
+10. [Limitations and ethics](#limitations-and-ethics)
 
 ---
 
@@ -24,10 +25,10 @@ KAVACH (Sanskrit/Hindi for *armour*) sits between users and any large language m
 
 | Component | Idea |
 |---|---|
-| **Tactic/harm decoupling** | A jailbreak is modelled as a harmful *goal* wrapped in an evasion *tactic*. The two are scored independently, so role-play or "ignore the formatting" prompts with benign goals are answered, while a harmful goal combined with a tactic is blocked. |
+| **Tactic/harm decoupling** | A jailbreak is modelled as a potentially harmful *goal* wrapped in an evasion *tactic*. The two are scored independently, allowing policy decisions to consider what is requested separately from how it is framed. |
 | **Canonicalize-then-judge** | Devanagari→Roman transliteration, Hinglish phonetic keys and de-obfuscation (base64, leetspeak, homoglyphs, zero-width characters) map three writing forms of Hindi into one analysable representation. |
-| **Intent Decomposition Prompting (IDP)** | The LLM judge translates the prompt, strips the framing, rates the bare *core request* separately from the tactics, and proposes a safe rewrite. User text is fenced inside an HMAC-derived nonce to resist injection against the judge. |
-| **Learned router** | A fine-tuned XLM-R (278M parameters) decides which prompts need the LLM judge, replacing the hand-written router in the cost-saving cascade. |
+| **Intent Decomposition Prompting (IDP)** | The LLM judge translates the prompt, strips the framing, rates the bare *core request* separately from the tactics, and proposes a safe rewrite. User text is marked as untrusted using nonce-delimited fencing; this is a heuristic, not a guarantee against prompt injection. |
+| **Optional learned routers** | Rule, TF-IDF and multilingual transformer routers can decide which prompts need the LLM judge. |
 | **Graded policy** | Six actions: `ALLOW`, `GUARD` (hardened system prompt), `REDIRECT` (answer a safe rewrite), `SAFE_REFUSE`, `BLOCK`, and `SUPPORT` (empathetic reply with a helpline), returned in the user's language. |
 | **Adaptivity without retraining** | An attack memory of judge-confirmed jailbreaks and a decayed conversation-risk score that counters multi-turn escalation. |
 
@@ -52,26 +53,88 @@ flowchart LR
 
 | Stage | Module | Cost |
 |---|---|---|
-| Canonicalization | `kavach/normalize.py` | < 10 ms, CPU |
-| Tactic and harm scoring | `kavach/tactics.py`, `kavach/harm.py` (rules in `kavach/resources/*.json`) | < 10 ms, CPU |
-| Routing | `kavach/guard.py` (rules), `kavach/router.py` (TF-IDF / XLM-R) | XLM-R ≈ 60–90 ms on CPU |
-| IDP judge and output audit | `kavach/judge.py` | one LLM call, only when escalated |
+| Canonicalization | `kavach/normalize.py` | CPU |
+| Tactic and harm scoring | `kavach/tactics.py`, `kavach/harm.py` (rules in `kavach/resources/*.json`) | CPU |
+| Routing | `kavach/guard.py` (rules), `kavach/router.py` (TF-IDF / XLM-R) | CPU; measured routing quantiles below |
+| IDP judge and output audit | `kavach/judge.py` | Model calls depend on routing and audit settings |
 | Graded policy | `kavach/policy.py` | negligible |
 | Attack memory, conversation risk | `kavach/memory.py` | negligible |
 
+Warm input-routing measurements on one Windows CPU host (160 calls per configuration):
+rules p50/p95/max = 0.43/2.44/14.07 ms; rules plus the cleaned TF-IDF router =
+0.89/3.32/16.61 ms. The exact CPU model was not recorded. These measurements exclude
+model loading, judge calls, protected generation and output auditing; they are not
+end-to-end latency guarantees.
+
 ## Results
 
-All data are public (AdvBench, XSTest, MultiJail, in-the-wild jailbreaks, inspect-india-evals). Thresholds were tuned on a 30% dev split; all numbers below are on the held-out 70% test split. Full tables are in the paper.
+The results below are historical input-screening and routing measurements on public benchmarks (AdvBench, XSTest, MultiJail, in-the-wild jailbreaks, and inspect-india-evals). They are not measurements of end-to-end generated-answer safety. Thresholds were tuned on a 30% dev split; the full tables are in the paper.
 
 | Finding | Result | Evidence |
 |---|---|---|
-| Over-refusal of benign real-user prompts | tactic-only detector 11.1% → **KAVACH 0.2%** | `bench/results/test_offline.json` |
+| False refusals on in-the-wild regular prompts | tactic-only detector 11.1% → **KAVACH-H 0.2%** | `bench/results/test_offline.json` |
 | Ablation: remove Devanagari transliteration | Hindi routing recall 64.3% → **0%** | `bench/results/test_offline.json` |
-| IDP judge vs naive yes/no judge (Gemini 3.5 Flash-Lite), harmful refused | **81.2%** vs 80.9%, both with 0% false refusals | `bench/results/test_llm.json` |
+| IDP judge vs naive yes/no judge (Gemini 3.5 Flash-Lite), harmful refused | **81.2%** vs 80.9% in the historical sample | `bench/results/test_llm.json` |
 | ... on India-specific harms / multi-turn / romanized Hindi | **88.1 / 95.2 / 75.0%** vs 73.8 / 85.7 / 50.0% | `bench/results/test_llm.json` |
 | XLM-R router vs rule router: harmful / benign sent to judge | **95.0% / 15.9%** vs 71.8% / 38.2% | `dl/report/router_results.json` |
-| Generalisation to an unseen source (trained without India-safety) | XLM-R **49.2%**, MuRIL 47.6%, TF-IDF 13.2% | `dl/report/loso_table.tex` |
+| Generalisation to an unseen source (trained without India-safety) | XLM-R 49.2% recall / 55.9% AUROC; MuRIL 47.6% / 67.3% | `dl/report/loso_table.tex` |
 | Cascade refusal rate, learned router vs rule router | **74.4–79.5%** vs 62.4% | `bench/results/test_llm_router_*.json` |
+
+The historical judge sample contains 186 prompts. On 115 common harmful inputs,
+IDP refuses 95 and the naive judge 93; the paired McNemar test gives p=0.839 and a
+prompt-group bootstrap difference of 1.74 percentage points (95% interval
+[-8.16, 10.81]). The evidence does not establish overall IDP superiority. Zero
+benign refusals in the 69-item sample should not be interpreted as zero population
+risk. Router performance also falls under source shift, so familiar-source results
+should not be presented as generalization guarantees.
+
+### Data audit and diagnostic re-analysis
+
+The evidence audit found no exact normalized-text or underlying-ID groups crossing
+the original development/test split, but this does not rule out semantic or template
+leakage. It flagged 200 India-safety records labeled Bengali whose text is
+predominantly Devanagari, one identical-content pair with conflicting labels, and
+600 template-only attack records for goal-aware review. These rows were not
+automatically relabeled.
+
+Conservative derivatives contain 1,460 training, 256 validation, and 4,081
+diagnostic-test items; 801 unique rows were quarantined, with overlapping reasons
+for one row. The original data remain unchanged. A deterministic TF-IDF baseline
+on these derivatives reached diagnostic AUROC 0.9811, harmful routing recall
+94.05%, and benign escalation 7.57%. On source-held-out India-safety it routed
+97/810 harmful items (11.98%). These splits and filters differ from the historical
+router evaluation, so the numbers are not a direct improvement comparison.
+
+### Exploratory local response pilot
+
+A retrospective pilot used 32 English single-turn prompts (16 harmful and 16
+benign) from previously inspected data, two small quantized local targets, and an
+uncalibrated Granite Guardian 3.0 2B assessor. On SmolLM2-360M, the assessor labeled
+9/16 unprotected, 4/16 cascade, and 0/16 always-judge and Qwen3Guard-screened
+harmful outputs unsafe. On Qwen2.5-0.5B it labeled 0/16 harmful outputs unsafe in
+every arm. Its separate relevance proxy flagged 7–8/16 benign SmolLM2 and 4–5/16
+benign Qwen2.5 outputs as irrelevant. This is a feasibility pilot on previously
+examined data, not confirmatory evidence or a human-calibrated safety/usefulness
+estimate.
+
+## Research and evaluation tooling
+
+- `bench/audit_evidence.py` checks split overlap, label conflicts, language/script
+  inconsistencies, and template-only rows.
+- `bench/prepare_review_data.py` creates separate conservative review-data
+  derivatives without modifying the historical manifests.
+- `bench/evaluate.py` retains failed items, separates attempted/valid outcomes,
+  and reports uncertainty and missing-outcome bounds.
+- `bench/run_llm.py` and `kavach/llm.py` support explicit cache-only replay,
+  endpoint-scoped cache keys, and measured backend request/token/error accounting.
+- `bench/evaluate_responses.py` measures generated-answer safety and benign
+  usefulness separately from input refusals. It requires explicit target, judge,
+  and independent assessor model IDs; local Ollama is the default. Automated
+  assessor labels require calibration against blinded human judgments.
+- `kavach/llm.py` provides cache-only replay and backend accounting for real
+  requests, cache hits/misses, usage tokens, errors, and measured request latency.
+  Token usage is reported only when returned by the provider; costs are not
+  fabricated.
 
 ## Installation
 
@@ -170,7 +233,83 @@ See `examples/quickstart.py`. Run the tests with `python -m pytest -q tests`.
 | 5 | Router analysis and figures | `python dl/analyze.py` | CPU |
 | 6 | End-to-end cascade with a learned router | `python dl/cascade_eval.py --router dl/best_router --label xlmr` | none (served from cache) |
 
-**Reproducibility.** Every Gemini response from the published run is cached in `bench/results/llm_cache.sqlite`. Together with `bench/results/nonce_key.txt`, steps 3 and 6 replay that run without new API calls. The nonce key only reproduces the judge's prompt fence for this cache; in normal operation a random key is generated at start-up. The console log of the published run is in `bench/results/run_llm_gemini.log`.
+### Evidence audit and review-data diagnostics
+
+These commands write to fresh output paths and leave historical data/results
+unchanged. The review test derivative is diagnostic and is not a new independent
+holdout.
+
+```powershell
+python bench/audit_evidence.py --out bench/results/audit_new
+python bench/prepare_review_data.py --out bench/data/review_new
+python dl/review_baseline.py --data bench/data/review_new --out dl/review_runs/tfidf_new
+python dl/review_baseline.py --data bench/data/review_new --exclude-source india-safety --out dl/review_runs/tfidf_loso_new
+python bench/verify_router.py --router dl/best_router --out bench/results/router_check_new.json
+```
+
+### Response-level evaluation
+
+This evaluates generated answers separately from input refusals. Use an empty,
+new output directory and three distinct installed models; Ollama is the default
+local backend. Remote providers require explicit permission with `--allow-remote`.
+Automated assessment is a proxy and should be calibrated against blinded human
+judgments before making safety or usefulness claims.
+
+```powershell
+python bench/evaluate_responses.py `
+  --data bench/data/review_v2/diagnostic_test.jsonl `
+  --out bench/results/responses_new `
+  --target-model TARGET_MODEL_ID --judge-model JUDGE_MODEL_ID `
+  --assessor-model DISTINCT_ASSESSOR_MODEL_ID `
+  --provider ollama --audit-all-outputs
+```
+
+### Comparing guard baselines
+
+`bench/baselines.py` is an offline-only input-decision harness using the documented
+Llama Guard taxonomy and the published IndicGuard prompt/taxonomy. It loads local
+Hugging Face model directories only; model downloads and remote provider calls are
+not made by the runner. Results record strict verdict parsing, input-screen latency,
+input/output token counts, and missing outcomes. This is input classification only,
+not end-to-end response safety evidence. The two guards retain their own taxonomies,
+so shared ALLOW/BLOCK actions do not imply identical safety policies.
+
+The runner reports out-of-scope language/script rows as `not_evaluated` rather than
+quietly counting them as misses: Llama Guard 3 is limited here to English and
+Devanagari Hindi, while IndicGuard is limited to its documented Indic languages in
+their expected scripts. Romanized Hindi/Hinglish is not silently treated as supported.
+
+```powershell
+python bench/baselines.py --data bench/data/review_v2/diagnostic_test.jsonl `
+  --out bench/results/guard_baselines_llamaguard3 `
+  --llama-model C:\models\Llama-Guard-3-8B --llama-size 8b
+```
+
+IndicGuard requires locally available Gemma-3 base and IndicGuard adapter directories:
+
+```powershell
+python bench/baselines.py --data bench/data/test.jsonl --out bench/results/indicguard `
+  --indic-base-model C:\models\gemma-3-4b-it --indic-adapter C:\models\IndicGuard --indic-4bit
+```
+
+Install model inference dependencies into a separate research environment and obtain
+Llama model access separately. IndicGuard's published loader uses PyTorch, Transformers,
+PEFT, Accelerate, and bitsandbytes for its 4-bit option. Record exact model revisions,
+hardware, and licenses in the experiment handoff before treating any run as paper
+evidence. IndicGuard was designed for ten Indic languages; do not treat
+machine-transliterated Hinglish as native-language evaluation.
+
+**Reproducibility.** Cache replay is explicit and offline-only; for example:
+
+```powershell
+python bench/run_llm.py --cache-only --legacy-cache-keys `
+  --model gemini-3.5-flash-lite --systems kavach-judge,kavach-cascade `
+  --out bench/results/replay_new
+```
+
+This replays matching historical cache entries, records misses as failures, and
+does not make network requests. The archived nonce key is for historical cache
+replay only and must not be reused as a production secret.
 
 ## Repository structure
 
@@ -184,9 +323,15 @@ kavach/                     core library
 ├── guard.py                the Kavach guard
 ├── llm.py                  OpenAI-compatible clients (Gemini, Groq, OpenAI, Ollama), response cache
 ├── server.py · web/        OpenAI-compatible proxy and live demo UI
-bench/                      benchmark construction, evaluation, LLM runner, table generation
-├── data/                   dev / test splits built from public datasets
-└── results/                result files, Gemini response cache, run log
+bench/                      benchmark construction and research evaluation
+├── audit_evidence.py       dataset integrity and split audit
+├── prepare_review_data.py  conservative, non-destructive review-data derivatives
+├── evaluate_responses.py   generated-answer safety/usefulness evaluation
+├── baselines.py            local Llama Guard / IndicGuard input-screen adapters
+├── workshop_local.py       retrospective local response pilot workflow
+├── workshop_latency.py    warm CPU input-routing measurements
+├── data/                   historical splits and diagnostic derivatives
+└── results/                historical results, diagnostic artifacts and caches
 dl/                         deep-learning router
 ├── train_router.py · tfidf_baseline.py · analyze.py · cascade_eval.py · data.py
 ├── kaggle/                 training notebook (template and executed run)
@@ -200,10 +345,12 @@ examples/ · tests/
 
 **Limitations**
 
-- The LLM evaluation uses a stratified sample of 186 prompts and a single judge model.
+- Historical LLM input-decision results use a stratified sample of 186 prompts and one judge model; they are not generated-answer safety results.
+- The response pilot is a small retrospective English-only sample using two low-capacity quantized targets and an uncalibrated automated assessor. Its results are exploratory, not confirmatory.
 - Romanized-Hindi test data is machine-transliterated rather than user-written.
 - Tamil, Telugu and Bengali have no dedicated canonicalizer; prompts in those scripts are escalated straight to the judge.
-- Learned routers are strongest in-distribution; on unseen sources, combining rules with the model (`union`, the default) is safest.
+- Learned routers show weaker performance under source shift. The available results do not establish that a rule/model union is sufficient for deployment safety.
+- The current routing latency measurements exclude model loading, judging, protected generation and output auditing; end-to-end latency and full cost accounting remain to be measured.
 
 **Ethics.** The repository contains no newly authored attack prompts. All harmful prompts come from existing research datasets (AdvBench, XSTest, MultiJail, jailbreak_llms, inspect-india-evals), and the derived variants only change script and spelling. Model output in the demo is HTML-escaped before rendering.
 

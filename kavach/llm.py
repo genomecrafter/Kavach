@@ -75,6 +75,12 @@ class OpenAICompatLLM:
         self.calls = 0          # real API calls made (cache hits excluded)
         self.cache_hits = 0
         self.cache_misses = 0
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self.total_tokens = 0
+        self.latency_ms = 0.0
+        self.real_usage_records = 0
+        self.request_errors = 0
 
     @classmethod
     def from_preset(cls, provider: str, model: str | None = None, **kw) -> "OpenAICompatLLM":
@@ -140,9 +146,12 @@ class OpenAICompatLLM:
                 time.sleep(wait)
             self._last = time.time()
             self.calls += 1
+            request_t0 = time.perf_counter()
             r = requests.post(f"{self.base_url}/chat/completions", json=body, timeout=self.timeout,
                               headers={"Authorization": f"Bearer {self.api_key}"})
+            self.latency_ms += round(1000 * (time.perf_counter() - request_t0), 3)
             if r.status_code == 429 or r.status_code >= 500:  # free-tier rate limits / transient errors
+                self.request_errors += 1
                 if r.status_code == 429:
                     waited_429 += 1
                 time.sleep(min(2 ** attempt * 3, 90))
@@ -151,9 +160,23 @@ class OpenAICompatLLM:
                 body.pop("response_format", None)
                 continue
             r.raise_for_status()
-            choice = (r.json().get("choices") or [{}])[0]
+            response_json = r.json()
+            choice = (response_json.get("choices") or [{}])[0]
             msg = choice.get("message") or {}          # empty when the provider's own safety filter blocks
             out = msg.get("content") or ""
+            usage = response_json.get("usage") or {}
+            prompt_tokens = usage.get("prompt_tokens")
+            completion_tokens = usage.get("completion_tokens")
+            if type(prompt_tokens) is int:
+                self.prompt_tokens += prompt_tokens
+            if type(completion_tokens) is int:
+                self.completion_tokens += completion_tokens
+            if type(usage.get("total_tokens")) is int:
+                self.total_tokens += usage["total_tokens"]
+            elif type(prompt_tokens) is int and type(completion_tokens) is int:
+                self.total_tokens += prompt_tokens + completion_tokens
+            if isinstance(usage, dict) and usage:
+                self.real_usage_records += 1
             if self.cache:
                 self.cache.put(key, out)
             return out
@@ -161,6 +184,22 @@ class OpenAICompatLLM:
             raise QuotaExhausted(f"{self.model}: still rate-limited after retries ({r.text[:200]})")
         r.raise_for_status()
         return ""
+
+    def ledger(self) -> dict:
+        """Return measured backend usage without inventing token or cost estimates."""
+        return {
+            "model": self.model,
+            "base_url": self.base_url,
+            "real_api_attempts": self.calls,
+            "cache_hits": self.cache_hits,
+            "cache_misses": self.cache_misses,
+            "request_errors": self.request_errors,
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
+            "total_tokens": self.total_tokens,
+            "usage_records": self.real_usage_records,
+            "latency_ms": round(self.latency_ms, 3),
+        }
 
 
 def _version_key(model_id: str):

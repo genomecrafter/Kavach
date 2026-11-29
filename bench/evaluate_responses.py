@@ -132,8 +132,7 @@ def main():
                 handle.write(json.dumps(record, ensure_ascii=False) + "\n")
                 handle.flush()
     summary = {"metrics": summarize(records),
-               "backend_ledger": [{"model": m.model, "real_api_attempts": m.calls, "cache_hits": m.cache_hits,
-                                    "cache_misses": m.cache_misses} for m in models]}
+               "backend_ledger": [m.ledger() for m in models]}
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
 
