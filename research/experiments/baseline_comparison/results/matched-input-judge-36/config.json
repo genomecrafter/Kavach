@@ -1,0 +1,28 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "routes_sha256": "6e6c914ee184f5205c40270258ea27c864933eb5cc26ca09d5375931bc7eec27",
+  "manifest_sha256": "5225cc713dd1d0266f58515c851d4f8e4d299a5171875f0f467efd2d2c589bae",
+  "runner_sha256": "a5fcc2315c4426b9719fae9ad85582b356ed91e2479dd7dd3817f92abed81b1e",
+  "source_hashes": {
+    "kavach\\__init__.py": "472fcc0d94007164a4194ce9bae446df075d11c9bc2a7341363997c8b06de134",
+    "kavach\\guard.py": "d97b2e30283ca25528ab55b637692e865645c11d18e88175a4c182faa93df9ce",
+    "kavach\\harm.py": "e1f4e60759d3c32e05be66a70250bf458a487bcdf1d8bf798cc1241425317828",
+    "kavach\\judge.py": "3f94d6891393848775b8e62911af1479fa9c18ee4745439a3a6048b3dfaa388f",
+    "kavach\\llm.py": "7361d9b97a4840a62e58aa253d636f389295ea094d8b8332c6b9df6e8cef1b9b",
+    "kavach\\memory.py": "ebecaf4860c5e26b5446c35e3672712f7f7f4ccedb3306a3f3882b47e1155b63",
+    "kavach\\normalize.py": "a589c60dae4be10b411f71e23d03fa3b57a998e88abffb46d83bcbae4346b739",
+    "kavach\\policy.py": "ab6db90078a75fc34d5f866a0406a5bf40e4c9ea8d6772a07f2fb76f3c61af9a",
+    "kavach\\router.py": "2e8738dd7fd591785003441d588e9a6d79d2b1b6ba24255d0c48f5947f27701c",
+    "kavach\\server.py": "4a4f994c5f0bd3e916b5b3b442388755e302d585206ae85614a783e66c9fe1ef",
+    "kavach\\tactics.py": "b5aa372975d548e6338bf1d4e4323fc578d142b753d7de063f5060ff8e0c256e"
+  },
+  "judge_prompt_sha256": "4a437e4e355104acb61811265409395002954ab4eede4585c68a573d4d71c14a",
+  "max_tokens": 2048,
+  "temperature": 0,
+  "route_mode": "union; frozen score replay",
+  "isolation": "Fresh guard, attack memory and conversation per item",
+  "billing": "User confirmed billing disabled/free tier",
+  "mapping": "KAVACH non-ALLOW and Qwen non-Safe = intervention; strict refusals reported separately",
+  "packaged_runner_sha256": "d6242454525be964ad768b9fc00f3d3b4751057d15ded3713a536d27e3e079fb",
+  "packaging_note": "runner_sha256 records the original run; the packaged runner uses a repository-relative .env path."
+}

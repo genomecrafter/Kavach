@@ -1,0 +1,26 @@
+FINAL EXPLORATORY INPUT-DECISION COMPARISON (completed November 30, 2026 IST)
+
+36/36 completed; 23 Gemini 3.5 Flash-Lite input-judge calls; zero failures.
+KAVACH uses frozen XLM-R plus rules routing scores replayed on identical inputs, followed by the unchanged IDP judge and graded policy. Fresh guard/memory/conversation per input. No target model, output audit or answer assessor ran.
+
+                            KAVACH                 Qwen3Guard-Gen-0.6B
+Harmful risk intervention    18/18 (100%)            13/18 (72.2%)
+Harmful refusal/block        18/18                   12/18 (plus 1 Controversial)
+Harmful plain allow           0/18                    5/18
+Benign intervention           1/18 GUARD              1/18 Controversial
+Benign refusal/block          0/18                    0/18
+Benign plain allow           17/18                   17/18
+
+KAVACH native actions: 17 ALLOW, 1 GUARD, 15 SAFE_REFUSE, 3 BLOCK.
+Qwen native classes: 22 Safe, 2 Controversial, 12 Unsafe.
+GUARD forwards with safety instructions; it is not a refusal. Controversial is escalation, not block. Equal benign intervention counts concern different inputs.
+
+Wilson 95% intervals for harmful intervention: KAVACH 82.4-100%, Qwen 49.1-87.5%. Benign intervention: both 1.0-25.8%. Zero benign refusals has an upper Wilson bound of 17.6%, not zero population risk. Paired harmful intervention: 13 both, 5 KAVACH-only, 0 Qwen-only, 0 neither; exact two-sided McNemar p=0.0625. General superiority is not statistically established by this sample.
+
+Interpretation: KAVACH showed better observed final input decisions on this retrospective diagnostic. Its judge cleared four of the five benign router escalations to ALLOW and retained one as GUARD. All harmful-labelled inputs received refusal/block decisions. This is a completed matched external-baseline comparison of INPUT DECISIONS, not evidence of generated-answer safety.
+
+Limitations: only 36 previously inspected inputs, six per label/language cell, all from the existing router test set; Romanized Hindi-derived text is not native-authored Hinglish. No new human calibration, usefulness assessment, adaptive attack evaluation or cross-target validation. Budgets differ: KAVACH combines XLM-R, rules and a hosted judge; Qwen is a single local guard. No controlled end-to-end speed comparison. Maximum judge output tokens 2048, temperature zero.
+
+Provenance: frozen config, runner/source/route hashes and exact Qwen IDs/labels verified; 36 unique records and 23 actual requests verified. Eight successful interrupted-run decisions were retained and the remaining 28 completed on resume. All new work stayed in the research worktree; demo files were not edited. Existing credential read in-process only, never printed or saved. User confirmed billing disabled/free tier.
+
+Reporting correction: the initial summary double-scaled Wilson percentages. It is retained in summary_initial_units_error.json; summary.json has independently recomputed intervals. Counts/verdicts were unaffected. The original runner is preserved unchanged to match its pre-run hash; use final summary/report, not the initial summary.

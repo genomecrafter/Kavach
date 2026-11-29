@@ -1,0 +1,5 @@
+# Partial-run response caches and free-text output records are kept out of Git.
+*/responses.sqlite
+matched-input-judge-36/items.jsonl
+response_arms_36/items.jsonl
+response_arms_xlmr_union_36/items.jsonl
