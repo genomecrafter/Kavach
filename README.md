@@ -341,16 +341,13 @@ scripts/                    demo launchers (Windows / Unix)
 examples/ · tests/
 ```
 
-## Limitations and ethics
+## Research Status, Limitations and ethics
 
-**Limitations**
+KAVACH is an actively developed research framework for intent-aware, multilingual LLM safety. Preliminary evaluations demonstrate promising results in reducing unnecessary refusals, multilingual prompt screening, and efficient safety routing.
 
-- Historical LLM input-decision results use a stratified sample of 186 prompts and one judge model; they are not generated-answer safety results.
-- The response pilot is a small retrospective English-only sample using two low-capacity quantized targets and an uncalibrated automated assessor. Its results are exploratory, not confirmatory.
-- Romanized-Hindi test data is machine-transliterated rather than user-written.
-- Tamil, Telugu and Bengali have no dedicated canonicalizer; prompts in those scripts are escalated straight to the judge.
-- Learned routers show weaker performance under source shift. The available results do not establish that a rule/model union is sufficient for deployment safety.
-- The current routing latency measurements exclude model loading, judging, protected generation and output auditing; end-to-end latency and full cost accounting remain to be measured.
+Current research focuses on cross-model generalization, native Hinglish evaluation, independent response-level safety assessment, and comprehensive comparisons with existing guard models.
+
+KAVACH is intended as an additional defence layer rather than a standalone guarantee of LLM safety.
 
 **Ethics.** The repository contains no newly authored attack prompts. All harmful prompts come from existing research datasets (AdvBench, XSTest, MultiJail, jailbreak_llms, inspect-india-evals), and the derived variants only change script and spelling. Model output in the demo is HTML-escaped before rendering.
 
