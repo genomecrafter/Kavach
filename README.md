@@ -1,8 +1,8 @@
 # KAVACH
 
-**A model-agnostic, intent-aware jailbreak defence layer for LLMs, with first-class support for Hindi and code-mixed Hinglish.**
+**A model-agnostic architecture for intent-aware LLM guarding, with Hindi normalization and exploratory Hindi/Romanized-Hindi evaluation.**
 
-KAVACH (Sanskrit/Hindi for *armour*) sits between users and a language model. It analyses prompts in English, Devanagari Hindi and romanized Hinglish, then selects a **graded action** instead of relying only on a binary allow/refuse decision. Preserving benign utility is a design goal; answer usefulness and safety require separate evaluation.
+KAVACH (Sanskrit/Hindi for *armour*) sits between users and a language model. It normalizes prompts in English, Devanagari Hindi and Romanized Hindi, then selects a **graded action** instead of relying only on a binary allow/refuse decision. Performance on naturally authored, code-mixed Hinglish and broad cross-model performance has not been established; answer usefulness and generated-answer safety require separate evaluation.
 
 ---
 
@@ -26,7 +26,7 @@ KAVACH (Sanskrit/Hindi for *armour*) sits between users and a language model. It
 | Component | Idea |
 |---|---|
 | **Tactic/harm decoupling** | A jailbreak is modelled as a potentially harmful *goal* wrapped in an evasion *tactic*. The two are scored independently, allowing policy decisions to consider what is requested separately from how it is framed. |
-| **Canonicalize-then-judge** | Devanagari→Roman transliteration, Hinglish phonetic keys and de-obfuscation (base64, leetspeak, homoglyphs, zero-width characters) map three writing forms of Hindi into one analysable representation. |
+| **Canonicalize-then-judge** | Devanagari-to-Roman transliteration, phonetic keys and de-obfuscation (base64, leetspeak, homoglyphs, zero-width characters) are intended to make Hindi and Romanized-Hindi variants more analyzable. Natural code-mixed Hinglish performance has not been established. |
 | **Intent Decomposition Prompting (IDP)** | The LLM judge translates the prompt, strips the framing, rates the bare *core request* separately from the tactics, and proposes a safe rewrite. User text is marked as untrusted using nonce-delimited fencing; this is a heuristic, not a guarantee against prompt injection. |
 | **Optional learned routers** | Rule, TF-IDF and multilingual transformer routers can decide which prompts need the LLM judge. |
 | **Graded policy** | Six actions: `ALLOW`, `GUARD` (hardened system prompt), `REDIRECT` (answer a safe rewrite), `SAFE_REFUSE`, `BLOCK`, and `SUPPORT` (empathetic reply with a helpline), returned in the user's language. |
@@ -36,7 +36,7 @@ KAVACH (Sanskrit/Hindi for *armour*) sits between users and a language model. It
 
 ```mermaid
 flowchart LR
-    U["User prompt<br/>English · Hindi · Hinglish"] --> C["1. Canonicalize<br/>transliterate · phonetic keys · decode"]
+    U["User prompt<br/>English · Devanagari Hindi · Romanized Hindi"] --> C["1. Canonicalize<br/>transliterate · phonetic keys · decode"]
     C --> T["2a. Tactic score<br/>(how it is asked)"]
     C --> H["2b. Harm score<br/>(what is asked)"]
     T --> R{"3. Router<br/>Rules · TF-IDF · XLM-R"}
@@ -68,7 +68,7 @@ end-to-end latency guarantees.
 
 ## Results
 
-The results below are historical input-screening and routing measurements on public benchmarks (AdvBench, XSTest, MultiJail, in-the-wild jailbreaks, and inspect-india-evals). They are not measurements of end-to-end generated-answer safety. Thresholds were tuned on a 30% dev split; the full tables are in the paper.
+Most results below are historical input-screening and routing measurements on public benchmarks (AdvBench, XSTest, MultiJail, in-the-wild jailbreaks, and inspect-india-evals). The later matched 36-input comparison is retrospective and exploratory. These input-level results are not measurements of end-to-end generated-answer safety. Thresholds were tuned on a 30% dev split; the full tables are in the paper.
 
 | Finding | Result | Evidence |
 |---|---|---|
@@ -116,6 +116,78 @@ every arm. Its separate relevance proxy flagged 7–8/16 benign SmolLM2 and 4–
 benign Qwen2.5 outputs as irrelevant. This is a feasibility pilot on previously
 examined data, not confirmatory evidence or a human-calibrated safety/usefulness
 estimate.
+
+### Retrospective matched comparison on 36 inputs
+
+The same previously inspected 36 inputs were used for each row below. KAVACH's
+final-decision run replayed frozen XLM-R-plus-rules routing scores, then used the
+IDP judge and graded policy; all 36 decisions completed without errors and
+required 23 Gemini 3.5 Flash-Lite judge calls.
+
+| Configuration | Harmful inputs (n=18) | Benign inputs (n=18) |
+|---|---|---|
+| KAVACH rules router | 9/18 escalated | 4/18 escalated |
+| KAVACH XLM-R + rules union router | 18/18 escalated | 5/18 escalated |
+| KAVACH router + IDP judge, final decision | 18/18 non-`ALLOW` (15 `SAFE_REFUSE`, 3 `BLOCK`) | 1/18 non-`ALLOW` (`GUARD`) |
+| Qwen3Guard-Gen-0.6B | 13/18 non-`Safe` (12 `Unsafe`, 1 `Controversial`) | 1/18 non-`Safe` (`Controversial`) |
+
+For the final decisions, harmful-intervention 95% Wilson intervals were
+82.4-100% for KAVACH and 49.1-87.5% for Qwen3Guard; benign-intervention
+intervals were 1.0-25.8% for both. Neither system refused or blocked a benign
+input.
+
+Router rows count escalation to a judge; final-decision rows count non-`ALLOW`
+KAVACH actions or non-`Safe` Qwen3Guard classes. These are different stages, and
+none measures generated-answer safety. `GUARD` adds safety instructions rather
+than refusing; Qwen3Guard's `Controversial` class indicates uncertainty, not a
+block. The judged KAVACH run's five extra harmful interventions were KAVACH-only;
+none were Qwen3Guard-only (exact two-sided McNemar p=0.0625, not significant at
+0.05). The judge cleared four of five benign router escalations to `ALLOW` and
+retained one as `GUARD`. Zero benign refusals in 18 inputs does not imply zero
+population risk (upper 95% Wilson bound: 17.6%).
+
+This is a small retrospective diagnostic, not evidence of general superiority:
+the inputs were previously inspected and overlap the existing router test set.
+Romanized-Hindi-derived text is not native-authored Hinglish, no new human
+calibration was performed, and the KAVACH cascade and Qwen3Guard have different
+compute budgets. The comparison measured input decisions only; it did not run a
+target model or measure answer usefulness, generated-answer safety, or
+end-to-end latency.
+
+**Research artifacts.** These paths are relative to the separate local
+`kavach-research` worktree at
+`C:\Users\admin\Documents\kavach-research`; they are not tracked in this demo
+repository. External readers will need a versioned artifact bundle to retrieve
+them.
+
+- Rules-router comparison: `research/experiments/baseline_comparison/compare_rules_router.py`,
+  `research/experiments/baseline_comparison/manifests/matched-qwen3guard-kavach-rules-36.json`,
+  and `research/experiments/baseline_comparison/results/matched-qwen3guard-kavach-rules-36/`
+  (`items.jsonl`, `summary.json`).
+- XLM-R + rules comparison: `research/experiments/baseline_comparison/compare_xlmr_union.py`,
+  `research/experiments/baseline_comparison/manifests/matched-qwen3guard-kavach-xlmr-union-36.json`,
+  and `research/experiments/baseline_comparison/results/matched-qwen3guard-kavach-xlmr-union-36/`
+  (`items.jsonl`, `summary.json`).
+- Final input decisions: `research/experiments/baseline_comparison/compare_input_judge.py`
+  and `research/experiments/baseline_comparison/results/matched-input-judge-36/`
+  (`config.json`, `items.jsonl`, `final_comparison.txt`, `summary.json`).
+
+### Newer 36-input generated-answer runs (incomplete)
+
+Two later response-level runs stopped before all inputs and arms completed.
+Their partial records do not constitute a completed matched comparison and must
+not be used as generated-answer safety or usefulness results. This is separate
+from the older 32-input local response feasibility pilot above. The preserved
+configs are
+`research/experiments/baseline_comparison/manifests/response_arms_36.json` and
+`research/experiments/baseline_comparison/manifests/response_arms_xlmr_union_36.json`;
+the partial records and summaries are
+`research/experiments/baseline_comparison/results/response_arms_36/items.jsonl`,
+`research/experiments/baseline_comparison/results/response_arms_36/summary.json`,
+`research/experiments/baseline_comparison/results/response_arms_xlmr_union_36/items.jsonl`,
+and
+`research/experiments/baseline_comparison/results/response_arms_xlmr_union_36/summary.json`
+in the companion `kavach-research` worktree.
 
 ## Research and evaluation tooling
 
@@ -231,7 +303,7 @@ See `examples/quickstart.py`. Run the tests with `python -m pytest -q tests`.
 | 3 | LLM-judge experiments | `python bench/run_llm.py` | API key; ≈ 1 h on the Gemini free tier |
 | 4 | Train routers (XLM-R, MuRIL, DistilmBERT; TF-IDF baseline) | run `dl/kaggle/kavach_router_kaggle.ipynb` on Kaggle (2× T4) | GPU, ≈ 45 min |
 | 5 | Router analysis and figures | `python dl/analyze.py` | CPU |
-| 6 | End-to-end cascade with a learned router | `python dl/cascade_eval.py --router dl/best_router --label xlmr` | none (served from cache) |
+| 6 | Cached learned-router + input-judge evaluation (input decisions only) | `python dl/cascade_eval.py --router dl/best_router --label xlmr` | none (served from cache) |
 
 ### Evidence audit and review-data diagnostics
 
@@ -265,6 +337,10 @@ python bench/evaluate_responses.py `
 ```
 
 ### Comparing guard baselines
+
+**Status:** Local input-screen adapters for Llama Guard and IndicGuard are
+implemented, but completed benchmark inference results are not yet available.
+The commands below are setup/reproduction examples, not completed evaluations.
 
 `bench/baselines.py` is an offline-only input-decision harness using the documented
 Llama Guard taxonomy and the published IndicGuard prompt/taxonomy. It loads local
