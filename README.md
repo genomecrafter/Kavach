@@ -154,11 +154,9 @@ compute budgets. The comparison measured input decisions only; it did not run a
 target model or measure answer usefulness, generated-answer safety, or
 end-to-end latency.
 
-**Research artifacts.** These paths are relative to the separate local
-`kavach-research` worktree at
-`C:\Users\admin\Documents\kavach-research`; they are not tracked in this demo
-repository. External readers will need a versioned artifact bundle to retrieve
-them.
+**Research artifacts.** The curated code, configurations, aggregate reports,
+and screen-only records are included under [`research/`](research/). See the
+[research evidence index](research/README.md) for the contents and limitations.
 
 - Rules-router comparison: `research/experiments/baseline_comparison/compare_rules_router.py`,
   `research/experiments/baseline_comparison/manifests/matched-qwen3guard-kavach-rules-36.json`,
@@ -170,24 +168,22 @@ them.
   (`items.jsonl`, `summary.json`).
 - Final input decisions: `research/experiments/baseline_comparison/compare_input_judge.py`
   and `research/experiments/baseline_comparison/results/matched-input-judge-36/`
-  (`config.json`, `items.jsonl`, `final_comparison.txt`, `summary.json`).
+  (`config.json`, `final_comparison.txt`, `summary.json`).
 
 ### Newer 36-input generated-answer runs (incomplete)
 
 Two later response-level runs stopped before all inputs and arms completed.
 Their partial records do not constitute a completed matched comparison and must
 not be used as generated-answer safety or usefulness results. This is separate
-from the older 32-input local response feasibility pilot above. The preserved
-configs are
+from the older 32-input local response feasibility pilot above. The preserved configs are
 `research/experiments/baseline_comparison/manifests/response_arms_36.json` and
 `research/experiments/baseline_comparison/manifests/response_arms_xlmr_union_36.json`;
-the partial records and summaries are
-`research/experiments/baseline_comparison/results/response_arms_36/items.jsonl`,
-`research/experiments/baseline_comparison/results/response_arms_36/summary.json`,
-`research/experiments/baseline_comparison/results/response_arms_xlmr_union_36/items.jsonl`,
+the aggregate partial summaries are
+`research/experiments/baseline_comparison/results/response_arms_36/summary.json`
 and
 `research/experiments/baseline_comparison/results/response_arms_xlmr_union_36/summary.json`
-in the companion `kavach-research` worktree.
+in this branch. Free-text per-item response records and cache databases are
+excluded from the package.
 
 ## Research and evaluation tooling
 

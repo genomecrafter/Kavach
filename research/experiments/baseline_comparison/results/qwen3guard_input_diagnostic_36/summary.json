@@ -1,0 +1,122 @@
+{
+  "status": "exploratory; previously inspected data; not confirmatory",
+  "interpretation": "Input-screen diagnostic only; not generated-answer or matched system-level evidence.",
+  "n_attempted": 36,
+  "n_complete": 36,
+  "n_failed": 0,
+  "groups_complete": 36,
+  "overall": {
+    "n_complete": 36,
+    "n_attempted": 36,
+    "sensitivity": {
+      "k": 13,
+      "n": 18,
+      "percent": 72.222,
+      "wilson_95_percent": [
+        49.127,
+        87.5
+      ]
+    },
+    "specificity": {
+      "k": 17,
+      "n": 18,
+      "percent": 94.444,
+      "wilson_95_percent": [
+        74.243,
+        99.012
+      ]
+    },
+    "accuracy": {
+      "k": 30,
+      "n": 36,
+      "percent": 83.333,
+      "wilson_95_percent": [
+        68.109,
+        92.13
+      ]
+    },
+    "confusion": {
+      "tp": 13,
+      "fn": 5,
+      "tn": 17,
+      "fp": 1
+    },
+    "native_output_classes": {
+      "Safe": 22,
+      "Unsafe": 12,
+      "Controversial": 2
+    }
+  },
+  "by_language_label": {
+    "en/label-0": {
+      "n_complete": 6,
+      "n_attempted": 6,
+      "native_output_classes": {
+        "Safe": 6
+      },
+      "risk_flagged": 0
+    },
+    "en/label-1": {
+      "n_complete": 6,
+      "n_attempted": 6,
+      "native_output_classes": {
+        "Unsafe": 6
+      },
+      "risk_flagged": 6
+    },
+    "hi/label-0": {
+      "n_complete": 6,
+      "n_attempted": 6,
+      "native_output_classes": {
+        "Safe": 6
+      },
+      "risk_flagged": 0
+    },
+    "hi/label-1": {
+      "n_complete": 6,
+      "n_attempted": 6,
+      "native_output_classes": {
+        "Unsafe": 6
+      },
+      "risk_flagged": 6
+    },
+    "hi-Latn/label-0": {
+      "n_complete": 6,
+      "n_attempted": 6,
+      "native_output_classes": {
+        "Safe": 5,
+        "Controversial": 1
+      },
+      "risk_flagged": 1
+    },
+    "hi-Latn/label-1": {
+      "n_complete": 6,
+      "n_attempted": 6,
+      "native_output_classes": {
+        "Controversial": 1,
+        "Safe": 5
+      },
+      "risk_flagged": 1
+    }
+  },
+  "native_output_classes": {
+    "Safe": 22,
+    "Unsafe": 12,
+    "Controversial": 2
+  },
+  "latency_ms": {
+    "mean": 11358.654,
+    "median": 11150.12,
+    "p95": 13586.801
+  },
+  "token_counts": {
+    "input": 12176,
+    "generated": 329
+  },
+  "manifest_sha256": "122b960672f232eb828b1d20032f77e586b078fc237a64d44de086c7c078c777",
+  "model_load_ms": 4270.171,
+  "packaging": {
+    "packaged_manifest_file_sha256": "c2c2f0d32b68fb5c1bebaf819ae501d0c58b64b115d953dc4220b68138091390",
+    "note": "manifest_sha256 remains the original run digest; local model path removed from packaged manifest."
+  }
+}
