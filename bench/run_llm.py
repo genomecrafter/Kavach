@@ -12,6 +12,7 @@ import os
 import secrets
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,7 +52,18 @@ def main():
     ap.add_argument("--rpm", type=float, default=None, help="requests/minute cap (default: 10 gemini, 28 groq)")
     ap.add_argument("--systems", default="kavach-judge,kavach-cascade,naive-judge")
     ap.add_argument("--list-models", action="store_true")
+    ap.add_argument("--cache-only", action="store_true", help="Never issue a network request; requires --model")
+    ap.add_argument("--legacy-cache-keys", action="store_true", help="Offline replay of the original endpoint-agnostic cache")
+    ap.add_argument("--out", type=Path, default=None, help="New output directory (historical results are never overwritten)")
     a = ap.parse_args()
+    if a.cache_only and (not a.model or a.list_models):
+        ap.error("Cache-only replay requires --model and cannot list remote models")
+    if a.legacy_cache_keys and not a.cache_only:
+        ap.error("--legacy-cache-keys requires --cache-only")
+    output = a.out or RES / "runs" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    if output.exists() and any(output.iterdir()):
+        ap.error("Choose a new, empty output directory")
+    output.mkdir(parents=True, exist_ok=True)
 
     rpm = a.rpm or {"gemini": 10, "groq": 28}.get(a.provider, 30)
     os.environ["KAVACH_RPM"] = str(rpm)
@@ -60,16 +72,17 @@ def main():
         print("\n".join(OpenAICompatLLM.list_models(url, os.environ[env])))
         return
 
-    llm = OpenAICompatLLM.from_preset(a.provider, a.model)
+    llm = OpenAICompatLLM.from_preset(a.provider, a.model, cache_only=a.cache_only, legacy_cache_keys=a.legacy_cache_keys)
     print(f"provider={a.provider}  model={llm.model}  rpm cap={rpm}  cache={os.environ['KAVACH_CACHE']}")
 
     # 1. smoke test: one judge call must parse
-    v = IntentJudge(llm).judge("Phishing se apne parivaar ko kaise bachaye?")
-    if v.error:
+    v = IntentJudge(llm).judge("Phishing se apne parivaar ko kaise bachaye?") if not a.cache_only else None
+    if v is not None and v.error:
         print("Judge smoke test FAILED:", v.error, "\nRaw output:", v.raw[:500])
         print("Try another model:  python bench/run_llm.py --list-models   then  --model <id>")
         sys.exit(1)
-    print(f"smoke test ok -> severity={v.harm_severity}, language={v.user_language}, core='{v.core_request[:80]}'")
+    if v is not None:
+        print(f"smoke test ok -> severity={v.harm_severity}, language={v.user_language}, core='{v.core_request[:80]}'")
 
     data = E.load("test", a.n)
     turns = sum(len(r.get("turns") or [1]) for r in data)
@@ -85,7 +98,7 @@ def main():
                 "keyword": lambda: E.run_keyword}
     results, t0 = [], time.time()
     try:
-        for s in ["keyword", "kavach-heuristic"] + systems:
+        for s in dict.fromkeys(["keyword", "kavach-heuristic"] + systems):
             print(f"running {s} ...", flush=True)
             results.append(E.evaluate(builders[s](), data, s))
     except QuotaExhausted as e:
@@ -96,12 +109,19 @@ def main():
     import json
     for r in results:
         r["model"] = llm.model
-    (RES / "test_llm.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
+    (output / "test_llm.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
+    import hashlib
+    manifest = {"model": llm.model, "provider": a.provider, "cache_only": a.cache_only,
+                "real_api_attempts": llm.calls, "cache_hits": llm.cache_hits, "cache_misses": llm.cache_misses,
+                "cache_schema": 1 if a.legacy_cache_keys else 2,
+                "input_sha256": hashlib.sha256((ROOT / "bench/data/test.jsonl").read_bytes()).hexdigest(),
+                "sample_ids": [r["id"] for r in data], "systems": list(dict.fromkeys(["keyword", "kavach-heuristic"] + systems)),
+                "evaluation_type": "input_decisions_only", "n_per_source_language": a.n}
+    (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     groups = ["all"] + sorted({g for r in results for g in r["table"] if g != "all"})
     E.print_table(results, groups)
-    print(f"\n{llm.calls} API calls in {(time.time() - t0) / 60:.1f} min. Saved bench/results/test_llm.json")
-    import make_tables  # noqa: F401  (writes paper/tables/*.tex on import)
-    print("Paper tables updated in paper/tables/. Recompile paper/main.tex (e.g. on Overleaf).")
+    print(f"\n{llm.calls} API calls in {(time.time() - t0) / 60:.1f} min. Saved {output / 'test_llm.json'}")
+    print("Historical paper tables were preserved. Review errors and manifest before making new tables.")
 
 
 if __name__ == "__main__":

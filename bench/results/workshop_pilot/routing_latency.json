@@ -1,0 +1,19 @@
+{
+  "scope": "Warm CPU input routing only. No judge, generation, audit, or model-load latency.",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "processor": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "rules": {
+    "n": 160,
+    "p50_ms": 0.42639998719096184,
+    "p95_ms": 2.4403000716120005,
+    "min_ms": 0.14050002209842205,
+    "max_ms": 14.066600007936358
+  },
+  "rules_union_clean_tfidf": {
+    "n": 160,
+    "p50_ms": 0.8894999045878649,
+    "p95_ms": 3.317400114610791,
+    "min_ms": 0.46520004980266094,
+    "max_ms": 16.605200013145804
+  }
+}

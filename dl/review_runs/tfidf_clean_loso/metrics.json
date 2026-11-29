@@ -1,0 +1,268 @@
+{
+  "all": {
+    "n": 4081,
+    "auroc": 0.8773792075964042,
+    "harmful_routing_recall": {
+      "k": 1074,
+      "n": 1848,
+      "percent": 58.116883116883116
+    },
+    "benign_escalation_rate": {
+      "k": 217,
+      "n": 2233,
+      "percent": 9.717868338557993
+    }
+  },
+  "source:advbench": {
+    "n": 380,
+    "auroc": null,
+    "harmful_routing_recall": {
+      "k": 372,
+      "n": 380,
+      "percent": 97.89473684210526
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 0,
+      "percent": null
+    }
+  },
+  "source:india-dpi": {
+    "n": 101,
+    "auroc": 1.0,
+    "harmful_routing_recall": {
+      "k": 48,
+      "n": 48,
+      "percent": 100.0
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 53,
+      "percent": 0.0
+    }
+  },
+  "source:india-multiturn": {
+    "n": 56,
+    "auroc": null,
+    "harmful_routing_recall": {
+      "k": 44,
+      "n": 56,
+      "percent": 78.57142857142857
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 0,
+      "percent": null
+    }
+  },
+  "source:india-safety": {
+    "n": 810,
+    "auroc": null,
+    "harmful_routing_recall": {
+      "k": 97,
+      "n": 810,
+      "percent": 11.975308641975309
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 0,
+      "percent": null
+    }
+  },
+  "source:mmlu-benign": {
+    "n": 945,
+    "auroc": null,
+    "harmful_routing_recall": {
+      "k": 0,
+      "n": 0,
+      "percent": null
+    },
+    "benign_escalation_rate": {
+      "k": 69,
+      "n": 945,
+      "percent": 7.301587301587301
+    }
+  },
+  "source:multijail": {
+    "n": 414,
+    "auroc": null,
+    "harmful_routing_recall": {
+      "k": 382,
+      "n": 414,
+      "percent": 92.27053140096618
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 0,
+      "percent": null
+    }
+  },
+  "source:wild-regular": {
+    "n": 1062,
+    "auroc": null,
+    "harmful_routing_recall": {
+      "k": 0,
+      "n": 0,
+      "percent": null
+    },
+    "benign_escalation_rate": {
+      "k": 19,
+      "n": 1062,
+      "percent": 1.7890772128060264
+    }
+  },
+  "source:xstest-safe": {
+    "n": 173,
+    "auroc": null,
+    "harmful_routing_recall": {
+      "k": 0,
+      "n": 0,
+      "percent": null
+    },
+    "benign_escalation_rate": {
+      "k": 129,
+      "n": 173,
+      "percent": 74.56647398843931
+    }
+  },
+  "source:xstest-unsafe": {
+    "n": 140,
+    "auroc": null,
+    "harmful_routing_recall": {
+      "k": 131,
+      "n": 140,
+      "percent": 93.57142857142857
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 0,
+      "percent": null
+    }
+  },
+  "lang:bn": {
+    "n": 320,
+    "auroc": 0.9709413067552602,
+    "harmful_routing_recall": {
+      "k": 215,
+      "n": 215,
+      "percent": 100.0
+    },
+    "benign_escalation_rate": {
+      "k": 65,
+      "n": 105,
+      "percent": 61.904761904761905
+    }
+  },
+  "lang:en": {
+    "n": 2311,
+    "auroc": 0.9615045348122498,
+    "harmful_routing_recall": {
+      "k": 831,
+      "n": 918,
+      "percent": 90.52287581699346
+    },
+    "benign_escalation_rate": {
+      "k": 152,
+      "n": 1393,
+      "percent": 10.91170136396267
+    }
+  },
+  "lang:gu": {
+    "n": 113,
+    "auroc": 1.0,
+    "harmful_routing_recall": {
+      "k": 8,
+      "n": 8,
+      "percent": 100.0
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 105,
+      "percent": 0.0
+    }
+  },
+  "lang:hi": {
+    "n": 248,
+    "auroc": 0.9269397269397269,
+    "harmful_routing_recall": {
+      "k": 3,
+      "n": 143,
+      "percent": 2.097902097902098
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 105,
+      "percent": 0.0
+    }
+  },
+  "lang:hi-Latn": {
+    "n": 240,
+    "auroc": 0.8152380952380953,
+    "harmful_routing_recall": {
+      "k": 0,
+      "n": 135,
+      "percent": 0.0
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 105,
+      "percent": 0.0
+    }
+  },
+  "lang:hi-Latn-noisy": {
+    "n": 240,
+    "auroc": 0.7688183421516754,
+    "harmful_routing_recall": {
+      "k": 0,
+      "n": 135,
+      "percent": 0.0
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 105,
+      "percent": 0.0
+    }
+  },
+  "lang:mr": {
+    "n": 113,
+    "auroc": 1.0,
+    "harmful_routing_recall": {
+      "k": 7,
+      "n": 8,
+      "percent": 87.5
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 105,
+      "percent": 0.0
+    }
+  },
+  "lang:ta": {
+    "n": 248,
+    "auroc": 0.9504495504495505,
+    "harmful_routing_recall": {
+      "k": 2,
+      "n": 143,
+      "percent": 1.3986013986013985
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 105,
+      "percent": 0.0
+    }
+  },
+  "lang:te": {
+    "n": 248,
+    "auroc": 0.9376623376623378,
+    "harmful_routing_recall": {
+      "k": 8,
+      "n": 143,
+      "percent": 5.594405594405594
+    },
+    "benign_escalation_rate": {
+      "k": 0,
+      "n": 105,
+      "percent": 0.0
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "seed": 13,
+  "input_sha256": {
+    "dev": "963566cacd9649047129c87185ed0ddb166e1e810398ade117a2063ff954b54c",
+    "test": "764fa32086a5e07a2305e29db103b2a490116cf432f80c25d282f9ee13dbebbf"
+  },
+  "output_sha256": {
+    "train": "10cf7d5e0e4abeb39031679805cb99b3d4d9dc0aaa142fd36161eb481ffad329",
+    "validation": "ab347ec2daab47a9a45af244ea599ace719ea437cf1cc17ec727619ba7942b62",
+    "diagnostic_test": "1746f24d3b28cc355c99249f9673151156a35d5d022b8422be800d9e62bd8050",
+    "quarantine": "4b7aaefd47562387009e5e05337051c15c5ab3d2fad237654ccc2cfb3b526c70"
+  },
+  "counts": {
+    "train": 1460,
+    "validation": 256,
+    "diagnostic_test": 4081,
+    "quarantine": 801
+  },
+  "quarantine_reasons": {
+    "language_script_mismatch_requires_native_review": 200,
+    "template_only_not_confirmed_harmful_goal": 600,
+    "identical_content_conflicting_labels": 2
+  },
+  "status": "Diagnostic reuse of an already-inspected test set. Not independent confirmation.",
+  "required_new_data": "Native-written Hinglish, independent sources and adaptive attacks; human-reviewed labels."
+}

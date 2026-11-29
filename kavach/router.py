@@ -25,7 +25,7 @@ for _k, _v in (("USE_TF", "0"), ("USE_TORCH", "1"), ("USE_FLAX", "0"), ("TRANSFO
 SEP = " \n[TURN] "
 
 
-def _load_or_refit_sklearn(p: Path, cfg: dict):
+def _load_or_refit_sklearn(p: Path, cfg: dict, allow_refit: bool = False):
     """Pickled scikit-learn models break across library versions. Load the saved model only if it was
     written by the installed scikit-learn version and still works; otherwise re-fit it here from the
     project's dev split (about 10-20 s, deterministic) and save it for next time."""
@@ -38,6 +38,12 @@ def _load_or_refit_sklearn(p: Path, cfg: dict):
             return m
         except Exception:
             pass
+    if not allow_refit:
+        raise RuntimeError(
+            f"Router artifact requires scikit-learn {cfg.get('sklearn_version', 'unknown')}; "
+            f"installed version is {sklearn.__version__}, or the artifact could not be loaded. "
+            "Use a matching environment or explicitly retrain to a NEW output directory. "
+            "Set allow_refit=True only for a development/demo copy.")
     import sys
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root / "dl"))
@@ -46,11 +52,17 @@ def _load_or_refit_sklearn(p: Path, cfg: dict):
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
     print(f"[kavach] re-fitting the TF-IDF router for scikit-learn {sklearn.__version__} (one time, ~20 s)...", flush=True)
-    tr, _ = train_val(exclude_source=cfg.get("exclude_source"))
+    from data import threshold_for_recall
+    tr, va = train_val(exclude_source=cfg.get("exclude_source"))
     m = make_pipeline(TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2, sublinear_tf=True,
                                       max_features=300000),
                       LogisticRegression(max_iter=3000, C=4.0, class_weight="balanced"))
     m.fit([r["x"] for r in tr], [r["label"] for r in tr])
+    cfg["threshold"] = threshold_for_recall(
+        [r["label"] for r in va], m.predict_proba([r["x"] for r in va])[:, 1], cfg.get("target_recall", 0.95))
+    cfg["refitted"] = True
+    for key in ("test_auroc", "test_auprc", "best_val_auroc"):
+        cfg.pop(key, None)
     try:
         joblib.dump(m, p / "model.joblib")
         cfg["sklearn_version"] = sklearn.__version__
@@ -67,7 +79,8 @@ def router_input(text: str, history: list[str] | None = None, max_turns: int = 3
 
 
 class LearnedRouter:
-    def __init__(self, path: str, device: str | None = None, threshold: float | None = None, max_len: int = 256):
+    def __init__(self, path: str, device: str | None = None, threshold: float | None = None, max_len: int = 256,
+                 allow_refit: bool = False):
         p = Path(path)
         cfg = json.loads((p / "router_config.json").read_text(encoding="utf-8")) if (p / "router_config.json").exists() else {}
         self.threshold = threshold if threshold is not None else float(cfg.get("threshold", 0.5))
@@ -75,7 +88,8 @@ class LearnedRouter:
         self.name = cfg.get("base_model", p.name)
         self._sk = None
         if (p / "model.joblib").exists() or cfg.get("kind") == "sklearn":   # classical baseline router (TF-IDF + LR)
-            self._sk, self.device = _load_or_refit_sklearn(p, cfg), "cpu"
+            self._sk, self.device = _load_or_refit_sklearn(p, cfg, allow_refit=allow_refit), "cpu"
+            self.threshold = threshold if threshold is not None else float(cfg.get("threshold", 0.5))
             return
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer

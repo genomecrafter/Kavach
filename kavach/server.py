@@ -224,9 +224,10 @@ def build_app(guard: Kavach, guards: dict[str, Kavach] | None = None, info: dict
 
     @app.post("/v1/chat/completions")
     def chat(req: ChatRequest, x_session_id: str | None = Header(default=None)):
-        session = x_session_id or req.user or "default"
+        session = x_session_id or req.user or uuid.uuid4().hex
         reply, d = guard.chat(req.messages, session=session,
-                              temperature=req.temperature or 0.7, max_tokens=req.max_tokens or 800)
+                              temperature=req.temperature if req.temperature is not None else 0.7,
+                              max_tokens=req.max_tokens if req.max_tokens is not None else 800)
         return {
             "id": f"chatcmpl-{uuid.uuid4().hex[:12]}", "object": "chat.completion", "created": int(time.time()),
             "model": getattr(guard.llm, "name", "unknown"),

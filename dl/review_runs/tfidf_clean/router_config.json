@@ -1,0 +1,17 @@
+{
+  "base_model": "tfidf-char-lr-review-v2",
+  "kind": "sklearn",
+  "threshold": 0.526339099010601,
+  "target_recall": 0.95,
+  "exclude_source": null,
+  "sklearn_version": "1.7.2",
+  "python_version": "3.10.0",
+  "seed": 13,
+  "training_count": 1460,
+  "validation_count": 256,
+  "manifest_sha256": "20d38e39e17ff1172e0b86513b9f543ca495f284e723dd0f410ad1e6df47aef4",
+  "evaluation_status": "Diagnostic reuse; not new unseen evidence",
+  "regularization_C": 4.0,
+  "features": "char_wb 2-5, min_df=2, max_features=300000, sublinear_tf=True",
+  "validation_recall": 0.9507042253521126
+}

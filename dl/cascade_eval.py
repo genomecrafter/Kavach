@@ -46,7 +46,7 @@ def main():
     prev = json.loads((RES / "test_llm.json").read_text(encoding="utf-8"))
     model = a.model or prev[0].get("model")
     os.environ.setdefault("GEMINI_API_KEY", "cache-only")
-    llm = OpenAICompatLLM.from_preset("gemini", model)
+    llm = OpenAICompatLLM.from_preset("gemini", model, cache_only=True, legacy_cache_keys=True)
     router = LearnedRouter(a.router, threshold=a.threshold)
     print(f"judge={model}  router={router.name} (threshold {router.threshold:.3f})  device={router.device}")
     data = E.load("test", a.n)
