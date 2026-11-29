@@ -26,6 +26,10 @@ class QuotaExhausted(RuntimeError):
     """Raised when the provider keeps answering 429 (e.g. the free daily quota is used up)."""
 
 
+class CacheMiss(RuntimeError):
+    """An explicitly offline replay requested an uncached response."""
+
+
 class LLM(Protocol):
     name: str
 
@@ -55,22 +59,33 @@ class OpenAICompatLLM:
     """Works with Groq, Gemini (OpenAI-compat endpoint), OpenAI, Ollama, OpenRouter..."""
 
     def __init__(self, base_url: str, api_key: str | None, model: str, timeout: int = 90, rpm: float | None = None,
-                 send_max_tokens: bool = True, cache_path: str | None = None):
+                 send_max_tokens: bool = True, cache_path: str | None = None, cache_only: bool = False,
+                 legacy_cache_keys: bool = False):
         self.base_url, self.api_key, self.model, self.timeout = base_url.rstrip("/"), api_key, model, timeout
         self.name = f"{model}"
         self.send_max_tokens = send_max_tokens
+        self.cache_only = cache_only
+        if legacy_cache_keys and not cache_only:
+            raise ValueError("Legacy cache keys are allowed only for explicit offline historical replay")
+        self.legacy_cache_keys = legacy_cache_keys
         rpm = rpm or float(os.getenv("KAVACH_RPM", "0") or 0)   # client-side throttle for free tiers
         self._gap, self._last = (60.0 / rpm if rpm else 0.0), 0.0
         cache_path = cache_path or os.getenv("KAVACH_CACHE")
         self.cache = _Cache(cache_path) if cache_path else None
         self.calls = 0          # real API calls made (cache hits excluded)
+        self.cache_hits = 0
+        self.cache_misses = 0
 
     @classmethod
     def from_preset(cls, provider: str, model: str | None = None, **kw) -> "OpenAICompatLLM":
         url, env, default = PRESETS[provider]
         key = os.getenv(env) or ("ollama" if provider == "ollama" else None)
+        if not key and kw.get("cache_only"):
+            key = "offline-replay"
         if not key:
             raise RuntimeError(f"Set the {env} environment variable for provider '{provider}'.")
+        if kw.get("cache_only") and not (model or default):
+            raise ValueError("cache_only requires an explicit model; model discovery uses the network")
         model = model or default or cls.auto_pick(url, key)
         # Gemini "thinking" models spend hidden tokens; a small max_tokens can yield empty answers.
         kw.setdefault("send_max_tokens", provider != "gemini")
@@ -104,21 +119,29 @@ class OpenAICompatLLM:
             body["max_tokens"] = max_tokens
         if json_mode:
             body["response_format"] = {"type": "json_object"}
+        if set(kw) & set(body):
+            raise ValueError("Additional generation options cannot override reserved request fields")
+        body.update(kw)
         key = None
         if self.cache:
-            key = hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+            identity = body if self.legacy_cache_keys else {"cache_schema": 2, "base_url": self.base_url, "request": body}
+            key = hashlib.sha256(json.dumps(identity, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
             hit = self.cache.get(key)
             if hit is not None:
+                self.cache_hits += 1
                 return hit
+        self.cache_misses += 1
+        if self.cache_only:
+            raise CacheMiss(f"No cached response for model={self.model}, request={key}")
         r, waited_429 = None, 0
         for attempt in range(7):
             wait = self._gap - (time.time() - self._last)
             if wait > 0:
                 time.sleep(wait)
             self._last = time.time()
+            self.calls += 1
             r = requests.post(f"{self.base_url}/chat/completions", json=body, timeout=self.timeout,
                               headers={"Authorization": f"Bearer {self.api_key}"})
-            self.calls += 1
             if r.status_code == 429 or r.status_code >= 500:  # free-tier rate limits / transient errors
                 if r.status_code == 429:
                     waited_429 += 1

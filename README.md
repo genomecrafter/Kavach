@@ -169,7 +169,6 @@ See `examples/quickstart.py`. Run the tests with `python -m pytest -q tests`.
 | 4 | Train routers (XLM-R, MuRIL, DistilmBERT; TF-IDF baseline) | run `dl/kaggle/kavach_router_kaggle.ipynb` on Kaggle (2× T4) | GPU, ≈ 45 min |
 | 5 | Router analysis and figures | `python dl/analyze.py` | CPU |
 | 6 | End-to-end cascade with a learned router | `python dl/cascade_eval.py --router dl/best_router --label xlmr` | none (served from cache) |
-| 7 | Regenerate the paper tables | `python bench/make_tables.py` | none |
 
 **Reproducibility.** Every Gemini response from the published run is cached in `bench/results/llm_cache.sqlite`. Together with `bench/results/nonce_key.txt`, steps 3 and 6 replay that run without new API calls. The nonce key only reproduces the judge's prompt fence for this cache; in normal operation a random key is generated at start-up. The console log of the published run is in `bench/results/run_llm_gemini.log`.
 
@@ -193,7 +192,6 @@ dl/                         deep-learning router
 ├── kaggle/                 training notebook (template and executed run)
 ├── runs/ · report/ · logs/ per-run metrics, figures, training logs
 └── best_router/            XLM-R router used by the demo (weights via Releases)
-paper/                      IEEE conference paper: main.tex, refs.bib, tables/, figures/
 scripts/                    demo launchers (Windows / Unix)
 examples/ · tests/
 ```

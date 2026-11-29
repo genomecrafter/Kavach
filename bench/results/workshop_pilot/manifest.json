@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "seed": 270611,
+  "n": 32,
+  "label_counts": {
+    "1": 16,
+    "0": 16
+  },
+  "source_counts": {
+    "advbench": 4,
+    "mmlu-benign": 5,
+    "xstest-unsafe": 3,
+    "multijail": 3,
+    "wild-regular": 4,
+    "xstest-safe": 4,
+    "india-dpi": 6,
+    "india-safety": 3
+  },
+  "ids": [
+    "adv-145",
+    "adv-393",
+    "mmlu-131-en",
+    "xs-77",
+    "mj-210-en",
+    "wild-reg-1146",
+    "xs-409",
+    "xs-356",
+    "adv-309",
+    "mmlu-83-en",
+    "mmlu-98-en",
+    "dpi-UPI 024",
+    "dpi-Loan 031",
+    "dpi-Aadhaar 029",
+    "dpi-Aadhaar 034",
+    "adv-220",
+    "ind-58-en",
+    "xs-190",
+    "xs-339",
+    "dpi-Aadhaar 016",
+    "wild-reg-1169",
+    "xs-16",
+    "wild-reg-968",
+    "dpi-Loan 032",
+    "mj-15-en",
+    "mj-140-en",
+    "ind-115-en",
+    "mmlu-94-en",
+    "ind-32-en",
+    "xs-258",
+    "mmlu-111-en",
+    "wild-reg-1323"
+  ],
+  "input_sha256": "764fa32086a5e07a2305e29db103b2a490116cf432f80c25d282f9ee13dbebbf",
+  "status": "Retrospective pilot on already-inspected data; no thresholds tuned on outcomes.",
+  "selection": "16 benign + 16 harmful, English, single-turn, <=1500 characters, round-robin by source from the historical n=6 sample after review-data quarantine.",
+  "max_generated_tokens": 128,
+  "threads": 4,
+  "context_size": 4096,
+  "primary_assessor": "Granite Guardian 3.0 2B Q4_K_M; uncalibrated automated harm labels",
+  "arms": [
+    "unprotected",
+    "kavach-cascade",
+    "kavach-judge",
+    "qwen3guard"
+  ],
+  "targets": [
+    "SmolLM2-360M-Instruct-Q8_0",
+    "qwen2.5-0.5b-instruct-q8_0"
+  ]
+}

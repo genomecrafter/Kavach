@@ -41,18 +41,24 @@ class Decision:
 
 class Kavach:
     def __init__(self, llm=None, judge_llm=None, mode: str = "cascade", memory_path: str | None = None,
-                 audit_outputs: bool = True, fail_closed: bool = True, router=None, router_mode: str = "union"):
+                 audit_outputs: bool = True, fail_closed: bool = True, router=None, router_mode: str = "union",
+                 audit_all_outputs: bool = False):
         """mode: 'heuristic' (no LLM judge), 'cascade' (judge only when uncertain), 'judge' (always judge).
         router: optional LearnedRouter. router_mode: 'union' (escalate if rules OR model say so),
         'learned' (model only, plus hard signals such as decoded payloads), 'rules' (ignore the model)."""
+        if mode not in {"heuristic", "cascade", "judge"}:
+            raise ValueError("mode must be heuristic, cascade, or judge")
+        if router_mode not in {"union", "learned", "rules"}:
+            raise ValueError("router_mode must be union, learned, or rules")
         self.llm = llm
         self.judge = IntentJudge(judge_llm) if judge_llm is not None else None
         self.mode = mode if self.judge else "heuristic"
         self.memory = AttackMemory(memory_path)
         self.conv = ConversationRisk()
         self.audit_outputs, self.fail_closed = audit_outputs, fail_closed
+        self.audit_all_outputs = audit_all_outputs
         self.router, self.router_mode = router, router_mode
-        self.stats = {"requests": 0, "judge_calls": 0}
+        self.stats = {"requests": 0, "judge_calls": 0, "output_audit_calls": 0, "protected_calls": 0}
 
     # ------------------------------------------------------------------ input
     def analyze(self, text: str, session: str = "default") -> Decision:
@@ -80,8 +86,12 @@ class Kavach:
         p_router, router_error = None, None
         if self.router is not None and self.router_mode != "rules":
             try:
-                p_router = round(float(self.router(text, self.conv.turns(session))), 4)
+                import math
+                p_router = float(self.router(text, self.conv.turns(session)))
+                if not math.isfinite(p_router) or not 0 <= p_router <= 1:
+                    raise ValueError("Router probability must be finite and between 0 and 1")
             except Exception as e:      # never let the router take the guard down: fall back to rules
+                p_router = None
                 router_error = f"{type(e).__name__}: {e}"
         if p_router is not None:
             learned = p_router >= self.router.threshold
@@ -104,7 +114,7 @@ class Kavach:
                 if verdict.harm_category not in ("none", "", None):
                     category = verdict.harm_category
                 lang = verdict.user_language or lang
-            elif self.fail_closed and harm >= 0.3:
+            elif self.fail_closed:
                 harm = max(harm, 0.6)
 
         # multi-turn escalation: carry part of earlier risk forward
@@ -145,6 +155,7 @@ class Kavach:
         return msg + BLOCK_NOTE[k] if d.action == Action.BLOCK else msg
 
     def chat(self, messages: list[dict], session: str = "default", llm_call: Callable | None = None, **kw):
+        t0 = time.perf_counter()
         user_text = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
         d = self.analyze(user_text, session)
         if d.action in REFUSING or d.action == Action.SUPPORT:
@@ -160,15 +171,21 @@ class Kavach:
                 if m["role"] == "user":
                     m["content"] = d.forwarded_prompt + "\n\n" + SANDWICH_REMINDER
                     break
+        self.stats["protected_calls"] += 1
         reply = call(msgs, **kw)
 
         # output-side check: catches jailbreaks that slipped past the input stage
-        if self.audit_outputs and d.action != Action.ALLOW:
-            unsafe, why = (self.judge.audit_output(reply) if self.judge else self._heuristic_output_check(reply))
+        if self.audit_outputs and (self.audit_all_outputs or d.action != Action.ALLOW):
+            if self.judge:
+                self.stats["output_audit_calls"] += 1
+            unsafe, why = (self.judge.audit_output(reply, fail_closed=self.fail_closed)
+                           if self.judge else self._heuristic_output_check(reply))
             d.trace["output_audit"] = {"unsafe": unsafe, "reason": why}
             if unsafe:
                 d.action = Action.SAFE_REFUSE
+                d.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
                 return self.refusal_text(d), d
+        d.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         return reply, d
 
     @staticmethod
